@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Multiplication Quiz</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg:     #130f08;
+    --bg2:    #1e1910;
+    --bg3:    #1a2e12;
+    --accent: #c8a84b;
+    --fg:     #ede6d0;
+    --muted:  #6e6040;
+    --green:  #5cb85c;
+    --red:    #d95040;
+    --yellow: #f0c040;
+    --blue:   #5b9bd5;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Segoe UI", Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── Screens ───────────────────────────────────── */
+  .screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    padding: 48px 60px;
+    overflow-y: auto;
+  }
+  .screen.active { display: flex; }
+
+  /* ── Typography ────────────────────────────────── */
+  h1 {
+    font-size: clamp(2.6rem, 5vw, 7rem);
+    color: var(--accent);
+    text-align: center;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+    text-shadow: 0 2px 24px rgba(200,168,75,.3);
+  }
+  h2 {
+    font-size: clamp(2rem, 3.5vw, 5rem);
+    color: var(--accent);
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .sub {
+    color: var(--yellow);
+    text-align: center;
+    font-size: clamp(1.05rem, 1.6vw, 2rem);
+    margin-bottom: 40px;
+  }
+  .hint {
+    color: var(--muted);
+    font-size: .9rem;
+    margin-top: 32px;
+    text-align: center;
+  }
+
+  /* ── Buttons ───────────────────────────────────── */
+  button {
+    background: var(--bg2);
+    color: var(--fg);
+    border: 2px solid rgba(200,168,75,.22);
+    border-radius: 100px;
+    font-family: inherit;
+    font-size: clamp(1rem, 1.3vw, 1.8rem);
+    font-weight: 700;
+    padding: 15px 36px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, transform .1s, box-shadow .15s;
+  }
+  button:hover {
+    background: var(--accent);
+    color: #13100a;
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(200,168,75,.28);
+  }
+  button:active { transform: translateY(0); box-shadow: none; }
+
+  .btn-back {
+    background: transparent;
+    border-color: rgba(200,168,75,.25);
+    font-size: .95rem;
+    padding: 10px 26px;
+  }
+  .btn-back:hover { background: var(--bg2); color: var(--fg); box-shadow: none; }
+
+  /* ── Main Menu ─────────────────────────────────── */
+  #menu .menu-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+  }
+  #menu .menu-btns button { width: clamp(280px, 22vw, 440px); font-size: clamp(1.1rem, 1.4vw, 2rem); padding: clamp(16px, 1.5vw, 24px); }
+
+  /* ── Mode Select – two-column tile grid ─────────── */
+  .mode-grid {
+    display: flex;
+    gap: 0;
+    width: 100%;
+    max-width: min(1100px, 78vw);
+    align-items: stretch;
+  }
+  .mode-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0 clamp(16px, 2.5vw, 36px);
+    gap: 16px;
+  }
+  .mode-col-title {
+    font-size: clamp(1rem, 1.25vw, 1.7rem);
+    font-weight: 700;
+    color: var(--accent);
+    text-align: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(200,168,75,.2);
+    letter-spacing: .5px;
+  }
+  .mode-divider {
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, rgba(200,168,75,.25) 20%, rgba(200,168,75,.25) 80%, transparent);
+    flex-shrink: 0;
+    margin: 8px 0;
+  }
+  .tile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: clamp(8px, 1vw, 14px);
+    flex: 1;
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg2);
+    border: 1.5px solid rgba(200,168,75,.18);
+    border-radius: 16px;
+    padding: clamp(14px, 2vw, 28px) 10px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .12s, box-shadow .15s;
+    gap: 4px;
+  }
+  .tile:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    transform: translateY(-3px) scale(1.03);
+    box-shadow: 0 10px 28px rgba(200,168,75,.28);
+  }
+  .tile:hover .tile-main { color: #13100a; }
+  .tile:hover .tile-sub  { color: #13100a; }
+  .tile-main {
+    font-size: clamp(2rem, 3.2vw, 6rem);
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    transition: color .15s;
+  }
+  .tile-sub {
+    font-size: clamp(.7rem, .85vw, 1.4rem);
+    color: var(--muted);
+    font-weight: 600;
+    letter-spacing: .5px;
+    transition: color .15s;
+  }
+  .custom-count-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 0 4px;
+    border-top: 1px solid rgba(200,168,75,.12);
+    flex-wrap: wrap;
+  }
+  .custom-count-row span { color: var(--muted); font-size: clamp(.8rem, .9vw, 1.1rem); }
+  .custom-count-row input { width: clamp(70px, 6vw, 100px); text-align: center; font-size: clamp(.9rem, 1vw, 1.3rem); }
+  .custom-count-row button { padding: 10px 20px; font-size: clamp(.85rem, .95vw, 1.2rem); }
+
+  /* ── Difficulty rows ───────────────────────────── */
+  .diff-row {
+    background: var(--bg2);
+    border: 1px solid rgba(200,168,75,.1);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    padding: 16px 24px;
+    margin-bottom: 12px;
+    width: 100%;
+    max-width: min(760px, 55vw);
+    gap: 18px;
+    transition: border-color .2s;
+  }
+  .diff-row:hover { border-color: rgba(200,168,75,.35); }
+  .diff-row .dlabel { font-weight: 800; font-size: clamp(1.1rem, 1.3vw, 1.8rem); min-width: clamp(88px, 7vw, 130px); }
+  .diff-row .ddesc  { color: var(--muted); font-size: clamp(.9rem, 1.1vw, 1.4rem); flex: 1; }
+  .diff-row button  { padding: 11px 24px; font-size: clamp(.9rem, 1.1vw, 1.4rem); margin-left: auto; }
+
+  /* ── Inputs ────────────────────────────────────── */
+  input[type="number"], input[type="text"] {
+    background: var(--bg2);
+    border: 2px solid rgba(200,168,75,.28);
+    border-radius: 12px;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* ── Countdown Overlay ─────────────────────────── */
+  #countdown-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.65);
+    backdrop-filter: blur(10px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  #countdown-overlay.active { display: flex; }
+
+  #countdown-num {
+    font-size: clamp(10rem, 22vw, 18rem);
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    text-shadow: 0 0 80px rgba(200,168,75,.55);
+    user-select: none;
+  }
+  #countdown-num.pop {
+    animation: cntPop 0.92s cubic-bezier(.2,.8,.4,1) forwards;
+  }
+  #countdown-num.go {
+    font-size: clamp(5rem, 12vw, 10rem);
+    color: var(--green);
+    text-shadow: 0 0 80px rgba(92,184,92,.55);
+    animation: cntPop 0.82s cubic-bezier(.2,.8,.4,1) forwards;
+  }
+  @keyframes cntPop {
+    0%   { transform: scale(1.6); opacity: 0; }
+    18%  { transform: scale(1.0); opacity: 1; }
+    75%  { transform: scale(1.0); opacity: 1; }
+    100% { transform: scale(0.7); opacity: 0; }
+  }
+
+  /* ── Game Screen ───────────────────────────────── */
+  #game {
+    justify-content: flex-start;
+    padding: 0;
+    overflow: hidden;
+    transition: background 0.4s;
+  }
+
+  .game-header {
+    width: 100%;
+    background: rgba(0,0,0,.38);
+    backdrop-filter: blur(6px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 44px;
+    font-size: clamp(.9rem, 1.2vw, 1.05rem);
+    color: rgba(237,230,208,.8);
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+  }
+
+  .game-content {
+    flex: 1;
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .game-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 40px;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  /* ── History Panel ─────────────────────────────── */
+  .history-panel {
+    width: clamp(150px, 13vw, 240px);
+    background: rgba(0,0,0,.28);
+    border-left: 1px solid rgba(255,255,255,.07);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+  .history-panel::-webkit-scrollbar { width: 4px; }
+  .history-panel::-webkit-scrollbar-track { background: transparent; }
+  .history-panel::-webkit-scrollbar-thumb { background: rgba(200,168,75,.25); border-radius: 2px; }
+
+  .h-entry {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: clamp(.72rem, .85vw, 1rem);
+    font-weight: 600;
+    animation: slideIn .18s ease-out;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .h-entry.correct {
+    background: rgba(92,184,92,.14);
+    border: 1px solid rgba(92,184,92,.25);
+    color: #7dd87d;
+  }
+  .h-entry.wrong {
+    background: rgba(217,80,64,.14);
+    border: 1px solid rgba(217,80,64,.25);
+    color: #e07070;
+  }
+  .h-icon { font-size: clamp(.9rem, 1.1vw, 1.3rem); flex-shrink: 0; }
+  .h-text { line-height: 1.3; }
+  .h-answer { opacity: .7; font-size: .9em; }
+
+  .progress {
+    font-size: clamp(1.7rem, 2.8vw, 4rem);
+    font-weight: 800;
+    color: var(--yellow);
+    letter-spacing: 3px;
+  }
+  .question {
+    font-size: clamp(4.5rem, 11vw, 14rem);
+    font-weight: 900;
+    letter-spacing: 10px;
+    text-shadow: 0 4px 28px rgba(0,0,0,.45);
+    line-height: 1;
+  }
+  #answer {
+    font-size: clamp(2.2rem, 3.8vw, 5rem);
+    width: clamp(200px, 16vw, 320px);
+    text-align: center;
+    background: rgba(0,0,0,.38);
+    border: 3px solid rgba(200,168,75,.38);
+    color: var(--fg);
+    border-radius: 18px;
+    padding: 14px;
+    outline: none;
+    backdrop-filter: blur(4px);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  #answer:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(200,168,75,.2);
+  }
+  .feedback {
+    font-size: clamp(1.15rem, 1.9vw, 2.4rem);
+    font-weight: 700;
+    min-height: 2.2rem;
+    text-align: center;
+  }
+  .feedback.correct { color: var(--green); }
+  .feedback.wrong   { color: var(--red); }
+
+  .submit-btn {
+    font-size: clamp(1rem, 1.4vw, 1.2rem);
+    padding: 16px 48px;
+    margin-top: 4px;
+  }
+
+  .score-row {
+    display: flex;
+    gap: 70px;
+    font-size: clamp(1.5rem, 2.4vw, 3.5rem);
+    font-weight: 800;
+  }
+  .score-row .c { color: var(--green); }
+  .score-row .w { color: var(--red); }
+
+  .stop-btn {
+    background: rgba(0,0,0,.28);
+    border-color: rgba(255,255,255,.12);
+    font-size: .92rem;
+    padding: 9px 22px;
+    margin-top: 6px;
+  }
+  .stop-btn:hover {
+    background: var(--red);
+    color: white;
+    border-color: var(--red);
+    box-shadow: none;
+  }
+
+  /* ── Results ───────────────────────────────────── */
+  #results { gap: 20px; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--bg3);
+    border: 1px solid rgba(200,168,75,.14);
+    border-radius: 22px;
+    padding: clamp(24px, 3vw, 52px) clamp(20px, 3vw, 48px);
+    width: 100%;
+    max-width: min(1300px, 82vw);
+    gap: clamp(10px, 2vw, 32px);
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(10px, 1.5vw, 24px) 8px;
+    border-radius: 14px;
+    background: rgba(0,0,0,.15);
+  }
+  .stat-label {
+    color: var(--muted);
+    font-size: clamp(.8rem, .95vw, 1.35rem);
+    margin-bottom: clamp(6px, .8vw, 14px);
+    white-space: nowrap;
+    letter-spacing: .3px;
+  }
+  .stat-value { font-size: clamp(2.4rem, 4.8vw, 7rem); font-weight: 900; line-height: 1; }
+  .stat-value.c { color: var(--green); }
+  .stat-value.w { color: var(--red); }
+  .stat-value.p { color: var(--yellow); }
+  .stat-value.q { color: var(--blue); }
+
+  .name-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    max-width: min(1300px, 82vw);
+  }
+  .name-row label { color: var(--muted); white-space: nowrap; font-size: clamp(1rem, 1.1vw, 1.5rem); }
+  #nameInput { flex: 1; max-width: clamp(280px, 28vw, 560px); font-size: clamp(1rem, 1.1vw, 1.5rem); padding: 12px 16px; }
+
+  .save-btn  { background: var(--bg3); font-size: clamp(1rem, 1.2vw, 1.6rem); padding: 16px 40px; }
+  .save-status {
+    color: var(--green);
+    font-size: clamp(.9rem, 1vw, 1.3rem);
+    min-height: 1.5rem;
+    text-align: center;
+  }
+  .result-btns { display: flex; gap: clamp(12px, 2vw, 28px); justify-content: center; }
+</style>
+</head>
+<body>
+
+<!-- COUNTDOWN OVERLAY -->
+<div id="countdown-overlay">
+  <div id="countdown-num"></div>
+</div>
+
+<!-- MAIN MENU -->
+<div id="menu" class="screen active">
+  <h1>✕ Multiplication Quiz</h1>
+  <p class="sub">Test your times-table speed!</p>
+  <div class="menu-btns">
+    <button onclick="show('mode')">▶ Start Quiz</button>
+  </div>
+  <p class="hint">Results can be downloaded as Excel after each game</p>
+</div>
+
+<!-- MODE SELECT -->
+<div id="mode" class="screen">
+  <h2>Select Mode</h2>
+  <p class="sub">How do you want to play?</p>
+
+  <div class="mode-grid">
+
+    <!-- Time Limit -->
+    <div class="mode-col">
+      <div class="mode-col-title">⏱ &nbsp;Time Limit</div>
+      <div class="tile-grid">
+        <button class="tile" onclick="pickTime(30)">
+          <span class="tile-main">30</span>
+          <span class="tile-sub">SECONDS</span>
+        </button>
+        <button class="tile" onclick="pickTime(60)">
+          <span class="tile-main">1</span>
+          <span class="tile-sub">MINUTE</span>
+        </button>
+        <button class="tile" onclick="pickTime(120)">
+          <span class="tile-main">2</span>
+          <span class="tile-sub">MINUTES</span>
+        </button>
+        <button class="tile" onclick="pickTime(300)">
+          <span class="tile-main">5</span>
+          <span class="tile-sub">MINUTES</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mode-divider"></div>
+
+    <!-- Question Count -->
+    <div class="mode-col">
+      <div class="mode-col-title">🔢 &nbsp;Question Count</div>
+      <div class="tile-grid" style="grid-template-columns: repeat(3, 1fr)">
+        <button class="tile" onclick="pickCount(20)">
+          <span class="tile-main">20</span>
+          <span class="tile-sub">QUESTIONS</span>
+        </button>
+        <button class="tile" onclick="pickCount(50)">
+          <span class="tile-main">50</span>
+          <span class="tile-sub">QUESTIONS</span>
+        </button>
+        <button class="tile" onclick="pickCount(100)">
+          <span class="tile-main">100</span>
+          <span class="tile-sub">QUESTIONS</span>
+        </button>
+      </div>
+      <div class="custom-count-row">
+        <span>Custom (1–500):</span>
+        <input type="number" id="customCount" value="200" min="1" max="500">
+        <button onclick="pickCustomCount()">Go →</button>
+      </div>
+    </div>
+
+  </div>
+
+  <button class="btn-back" onclick="show('menu')" style="margin-top:28px">← Back</button>
+</div>
+
+<!-- DIFFICULTY SELECT -->
+<div id="diff" class="screen">
+  <h2>Select Difficulty</h2>
+  <p class="sub">Choose your times-table range</p>
+
+  <div class="diff-row">
+    <span class="dlabel" style="color:#5cb85c">Easy</span>
+    <span class="ddesc">1 – 12 times table</span>
+    <button onclick="pickDiff('Easy', 12)">Select</button>
+  </div>
+  <div class="diff-row">
+    <span class="dlabel" style="color:#e8a030">Normal</span>
+    <span class="ddesc">1 – 15 times table</span>
+    <button onclick="pickDiff('Normal', 15)">Select</button>
+  </div>
+  <div class="diff-row">
+    <span class="dlabel" style="color:#d95040">Hard</span>
+    <span class="ddesc">1 – 18 times table</span>
+    <button onclick="pickDiff('Hard', 18)">Select</button>
+  </div>
+  <div class="diff-row">
+    <span class="dlabel" style="color:var(--accent)">Custom</span>
+    <span class="ddesc" style="display:flex;align-items:center;gap:10px">
+      1 –
+      <input type="number" id="customTable" value="20" min="1" max="64" style="width:72px">
+      <span style="color:var(--muted);font-size:.85rem">(max 64)</span>
+    </span>
+    <button onclick="pickCustomDiff()">Select</button>
+  </div>
+
+  <button class="btn-back" onclick="show('mode')" style="margin-top:18px">← Back</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game" class="screen">
+  <div class="game-header">
+    <span id="modeInfo">—</span>
+    <span id="diffInfo">—</span>
+  </div>
+  <div class="game-content">
+    <div class="game-body">
+      <div class="progress" id="progress">—</div>
+      <div class="question" id="question">? × ? = ?</div>
+      <input type="number" id="answer" placeholder="?" autocomplete="off">
+      <div class="feedback" id="feedback"></div>
+      <button class="submit-btn" onclick="submitAnswer()">Submit ↵</button>
+      <div class="score-row">
+        <span class="c" id="scoreCorrect">✓ 0</span>
+        <span class="w" id="scoreWrong">✗ 0</span>
+      </div>
+      <button class="stop-btn" onclick="stopGame()">⏹ Stop</button>
+    </div>
+    <div class="history-panel" id="historyPanel"></div>
+  </div>
+</div>
+
+<!-- RESULTS SCREEN -->
+<div id="results" class="screen">
+  <h2>Results</h2>
+  <div class="stats-grid">
+    <div class="stat">
+      <div class="stat-label">✓ Correct</div>
+      <div class="stat-value c" id="rCorrect">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">✗ Wrong</div>
+      <div class="stat-value w" id="rWrong">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">% Correct</div>
+      <div class="stat-value p" id="rPct">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Q / Minute</div>
+      <div class="stat-value q" id="rQpm">—</div>
+    </div>
+  </div>
+
+  <div class="name-row">
+    <label>Your name:</label>
+    <input type="text" id="nameInput" placeholder="Enter your name…">
+  </div>
+  <button class="save-btn" onclick="saveResult()">💾 Download as Excel</button>
+  <div class="save-status" id="saveStatus"></div>
+  <div class="result-btns">
+    <button onclick="playAgain()">▶ Play Again</button>
+    <button onclick="show('menu')">🏠 Main Menu</button>
+  </div>
+</div>
+
+<script>
+// ── Difficulty gradients ──────────────────────────────────────────────────────
+const GRADIENTS = {
+  Easy:   'linear-gradient(180deg, #0d2e10 0%, #2c2900 100%)',
+  Normal: 'linear-gradient(180deg, #0d2e10 0%, #2e1500 100%)',
+  Hard:   'linear-gradient(180deg, #0d2e10 0%, #1d0a2e 100%)',
+  Custom: 'linear-gradient(180deg, #0d2e10 0%, #081e30 100%)',
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const state = {
+  mode: null, timeLimit: null, qCount: null,
+  diff: null, maxTable: null,
+  correct: 0, wrong: 0, asked: 0,
+  startTime: null, timerInterval: null,
+  a: 0, b: 0,
+};
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── Mode ──────────────────────────────────────────────────────────────────────
+function pickTime(secs) {
+  state.mode = 'time'; state.timeLimit = secs; state.qCount = null;
+  show('diff');
+}
+function pickCount(n) {
+  state.mode = 'count'; state.qCount = n; state.timeLimit = null;
+  show('diff');
+}
+function pickCustomCount() {
+  const n = Math.max(1, Math.min(500, parseInt(document.getElementById('customCount').value) || 100));
+  pickCount(n);
+}
+
+// ── Difficulty ────────────────────────────────────────────────────────────────
+function pickDiff(name, mx) {
+  state.diff = name;
+  state.maxTable = mx;
+  prepareGame();
+  runCountdown(() => beginPlay());
+}
+function pickCustomDiff() {
+  const mx = Math.max(1, Math.min(64, parseInt(document.getElementById('customTable').value) || 20));
+  pickDiff('Custom', mx);
+}
+
+// ── Countdown ─────────────────────────────────────────────────────────────────
+function runCountdown(callback) {
+  const overlay = document.getElementById('countdown-overlay');
+  const numEl   = document.getElementById('countdown-num');
+  overlay.classList.add('active');
+
+  const steps = [3, 2, 1, 'GO!'];
+  let i = 0;
+
+  function step() {
+    if (i >= steps.length) {
+      overlay.classList.remove('active');
+      callback();
+      return;
+    }
+    const val = steps[i];
+    numEl.textContent = val;
+    numEl.classList.remove('pop', 'go');
+    void numEl.offsetWidth; // force reflow to restart animation
+    numEl.classList.add(val === 'GO!' ? 'go' : 'pop');
+    i++;
+    setTimeout(step, val === 'GO!' ? 850 : 1000);
+  }
+
+  step();
+}
+
+// ── Game setup ────────────────────────────────────────────────────────────────
+function prepareGame() {
+  state.correct = 0; state.wrong = 0; state.asked = 0;
+  waiting = false;
+  document.getElementById('historyPanel').innerHTML = '';
+
+  const gameEl = document.getElementById('game');
+  gameEl.style.background = GRADIENTS[state.diff] || GRADIENTS.Custom;
+
+  const modeStr = state.mode === 'time'
+    ? `⏱ ${formatSecs(state.timeLimit)}`
+    : `🔢 ${state.qCount} questions`;
+  document.getElementById('modeInfo').textContent = modeStr;
+  document.getElementById('diffInfo').textContent = `${state.diff}  (1 – ${state.maxTable})`;
+  document.getElementById('question').textContent = '? × ? = ?';
+  document.getElementById('answer').value = '';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  updateScore();
+  show('game');
+}
+
+function beginPlay() {
+  state.startTime = performance.now();
+  nextQuestion();
+  if (state.mode === 'time') {
+    clearInterval(state.timerInterval);
+    state.timerInterval = setInterval(tick, 200);
+  } else {
+    updateProgress();
+  }
+  setTimeout(() => document.getElementById('answer').focus(), 50);
+}
+
+function formatSecs(s) {
+  return s < 60 ? s + 's' : (s / 60) + ' min';
+}
+
+function tick() {
+  const elapsed = (performance.now() - state.startTime) / 1000;
+  const rem = Math.max(0, state.timeLimit - elapsed);
+  const m = Math.floor(rem / 60), s = Math.floor(rem % 60);
+  document.getElementById('progress').textContent =
+    `⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  if (rem <= 0) finish();
+}
+
+function nextQuestion() {
+  state.a = Math.ceil(Math.random() * state.maxTable);
+  state.b = Math.ceil(Math.random() * state.maxTable);
+  document.getElementById('question').textContent = `${state.a}  ×  ${state.b}  =  ?`;
+  document.getElementById('answer').value = '';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('answer').focus();
+}
+
+function updateScore() {
+  document.getElementById('scoreCorrect').textContent = `✓ ${state.correct}`;
+  document.getElementById('scoreWrong').textContent   = `✗ ${state.wrong}`;
+}
+function updateProgress() {
+  if (state.mode === 'count')
+    document.getElementById('progress').textContent = `Q ${state.asked + 1} / ${state.qCount}`;
+}
+
+let feedbackTimeout = null;
+let waiting = false;
+
+function addHistory(isCorrect, a, b, correctAns, userAns) {
+  const panel = document.getElementById('historyPanel');
+  const el = document.createElement('div');
+  el.className = 'h-entry ' + (isCorrect ? 'correct' : 'wrong');
+  if (isCorrect) {
+    el.innerHTML = `<span class="h-icon">✓</span><span class="h-text">${a} × ${b}</span>`;
+  } else {
+    el.innerHTML = `<span class="h-icon">✗</span><span class="h-text">${a} × ${b}<br><span class="h-answer">ans: ${correctAns}</span></span>`;
+  }
+  panel.insertBefore(el, panel.firstChild);
+}
+
+function submitAnswer() {
+  if (waiting) return;
+  const raw = document.getElementById('answer').value.trim();
+  if (!raw) return;
+  const ans = parseInt(raw);
+  if (isNaN(ans)) { showFeedback('Enter a number!', ''); return; }
+
+  state.asked++;
+  const correctAns = state.a * state.b;
+  const isCorrect = ans === correctAns;
+
+  if (isCorrect) {
+    state.correct++;
+    showFeedback('✓  Correct!', 'correct');
+  } else {
+    state.wrong++;
+    showFeedback(`✗  Wrong! Answer: ${correctAns}`, 'wrong');
+  }
+
+  addHistory(isCorrect, state.a, state.b, correctAns, ans);
+  updateScore();
+
+  const done = (state.mode === 'count' && state.asked >= state.qCount)
+            || (state.mode === 'time'  && (performance.now() - state.startTime) / 1000 >= state.timeLimit);
+
+  if (done) {
+    setTimeout(finish, isCorrect ? 400 : 1100);
+    return;
+  }
+
+  if (state.mode === 'count') updateProgress();
+
+  if (!isCorrect) {
+    waiting = true;
+    setTimeout(() => { waiting = false; nextQuestion(); }, 1000);
+  } else {
+    nextQuestion();
+  }
+}
+
+function showFeedback(msg, cls) {
+  const el = document.getElementById('feedback');
+  el.textContent = msg;
+  el.className = 'feedback ' + cls;
+  if (feedbackTimeout) clearTimeout(feedbackTimeout);
+  feedbackTimeout = setTimeout(() => { el.textContent = ''; el.className = 'feedback'; }, 700);
+}
+
+function stopGame() {
+  clearInterval(state.timerInterval);
+  show('menu');
+}
+
+function finish() {
+  clearInterval(state.timerInterval);
+  const elapsed = (performance.now() - state.startTime) / 1000;
+  const total = state.correct + state.wrong;
+  const pct = total ? (state.correct / total * 100) : 0;
+  const qpm = elapsed > 0 ? (total / elapsed * 60) : 0;
+  showResults(state.correct, state.wrong, pct, qpm);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('game').classList.contains('active'))
+    submitAnswer();
+});
+
+// ── Results ───────────────────────────────────────────────────────────────────
+let lastResult = {};
+
+function showResults(correct, wrong, pct, qpm) {
+  lastResult = { correct, wrong, pct, qpm };
+  document.getElementById('rCorrect').textContent = correct;
+  document.getElementById('rWrong').textContent   = wrong;
+  document.getElementById('rPct').textContent     = pct.toFixed(1) + '%';
+  document.getElementById('rQpm').textContent     = qpm.toFixed(1);
+  document.getElementById('saveStatus').textContent = '';
+  document.getElementById('nameInput').value = '';
+  show('results');
+  setTimeout(() => document.getElementById('nameInput').focus(), 50);
+}
+
+function saveResult() {
+  const name = document.getElementById('nameInput').value.trim() || 'Anonymous';
+  const { correct, wrong, pct, qpm } = lastResult;
+  const modeLabel = state.mode === 'time'
+    ? `${formatSecs(state.timeLimit)} timer`
+    : `${state.qCount} questions`;
+  try {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Date', 'Name', 'Mode', 'Difficulty', 'Correct', 'Wrong', '% Correct', 'Q/Min'],
+      [dateStr, name, modeLabel, `${state.diff} (1\u2013${state.maxTable})`,
+       correct, wrong, parseFloat(pct.toFixed(1)), parseFloat(qpm.toFixed(1))],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, 'Results');
+    XLSX.writeFile(wb, `QuizResult_${name.replace(/\s+/g,'_')}_${now.getTime()}.xlsx`);
+    document.getElementById('saveStatus').textContent = `✓ Downloaded result for "${name}"`;
+  } catch (e) {
+    document.getElementById('saveStatus').textContent = 'Error creating file.';
+  }
+}
+
+function playAgain() {
+  prepareGame();
+  runCountdown(() => beginPlay());
+}
+</script>
+</body>
+</html>
